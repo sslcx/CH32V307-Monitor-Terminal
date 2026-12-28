@@ -10,10 +10,13 @@
 # 常用目标：
 #   make            编译，生成 obj/terminal.elf/.hex/.bin/.lst/.map
 #   make size        打印 ROM/RAM 占用
-#   make flash       用 WCH-Link(OpenOCD) 烧录 elf 并复位运行
+#   make flash       用 WCH-Link 私有通道烧录 hex 并复位运行（推荐）
+#   make flash-ocd   用 OpenOCD 烧录 elf（读保护开启时会失败，仅备用）
+#   make rpt-status  查询芯片读保护状态
 #   make clean       清理 obj/
 
-MRS_ROOT ?= D:/yingyong/MRS/MounRiver_Studio3/resources/app/resources/win32
+MRS_INSTALL ?= D:/yingyong/MRS/MounRiver_Studio3
+MRS_ROOT ?= $(MRS_INSTALL)/resources/app/resources/win32
 
 GCC_DIR := $(MRS_ROOT)/components/WCH/Toolchain/RISC-V Embedded GCC/bin
 OCD_DIR := $(MRS_ROOT)/components/WCH/OpenOCD/OpenOCD/bin
@@ -93,8 +96,17 @@ size: $(ELF)
 	@$(SIZE) $(ELF)
 	@$(SIZE) -A -d $(ELF)
 
-flash: $(ELF)
-	@echo "烧录 $(ELF) ..."
+PYTHON   ?= python
+TOOLS    := $(abspath ../../tools)
+
+flash: $(HEX)
+	@$(PYTHON) "$(TOOLS)/mrs_flash.py" --hex "$(abspath $(HEX))" --mrs-root "$(MRS_INSTALL)"
+
+rpt-status:
+	@$(PYTHON) "$(TOOLS)/mrs_flash.py" --status --mrs-root "$(MRS_INSTALL)"
+
+flash-ocd: $(ELF)
+	@echo "烧录 $(ELF) (OpenOCD) ..."
 	@cd $(OCD_DIR) && $(OPENOCD) -f wch-riscv.cfg \
 		-c "program \"$(abspath $(ELF))\" verify reset" \
 		-c "shutdown"

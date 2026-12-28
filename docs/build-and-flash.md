@@ -15,17 +15,20 @@
 ```
 make                # 编译出 obj/terminal.elf/.hex/.bin/.lst/.map 并打印 size
 make size           # 单独打印 ROM/RAM 占用
-make flash           # WCH-Link(OpenOCD) 烧录并复位运行
+make flash           # WCH-Link 私有通道烧录 hex 并复位运行（推荐）
+make rpt-status     # 查询芯片读保护状态
+make flash-ocd      # OpenOCD 烧录 elf（备用）
 make clean
 ```
 
-工具链路径默认 `D:/yingyong/MRS/MounRiver_Studio3/resources/app/resources/win32`，安装位置不同可用 `make MRS_ROOT=...` 覆盖。用到的组件（均随 MRS 安装，无需额外安装）：
+工具链路径默认 `D:/yingyong/MRS/MounRiver_Studio3`，安装位置不同可用 `make MRS_INSTALL=...`（或单独覆盖 `MRS_ROOT`）与 `make PYTHON=...` 调整。用到的组件（均随 MRS 安装，无需额外安装）：
 
 | 组件 | 路径（相对 MRS 的 `resources/app/resources/win32`） |
 | --- | --- |
 | 编译器 | `components/WCH/Toolchain/RISC-V Embedded GCC/bin/riscv-none-embed-gcc.exe` |
 | 构建工具 | `others/Build_Tools/Make/bin/make.exe` |
-| 烧录器 | `components/WCH/OpenOCD/OpenOCD/bin/openocd.exe` + `wch-riscv.cfg` |
+| 烧录器（主选） | `components/WCH/Others/CommunicationLib/default/McuCompilerDll.dll`（经 `tools/mrs_flash.py` 调用） |
+| 烧录器（备用） | `components/WCH/OpenOCD/OpenOCD/bin/openocd.exe` + `wch-riscv.cfg` |
 
 编译参数与 MRS 工程 `.cproject` 一致：`-march=rv32imacxw -mabi=ilp32 -Os -std=gnu99 -ffunction-sections -fdata-sections -fsigned-char`，链接 `-T Ld/Link.ld -nostartfiles --specs=nano.specs --specs=nosys.specs --gc-sections`。
 
@@ -38,11 +41,24 @@ make clean
 
 ## 烧录
 
-**主选：WCH-Link 调试下载**
+**主选：WCH-Link 私有通道（等价 MRS 的 Download 按钮）**
 
-`make flash` 走 OpenOCD 的 `wch-riscv.cfg`（WCH-LinkE，SDI 两线调试，6 MHz），等价于 MRS 的 Download 按钮。
+`make flash` 调用 `tools/mrs_flash.py`，通过 MRS 自带的 `McuCompilerDll.dll` 依次执行 `McuCompiler_OpenDevice` → `MRSFunc_GetLinkedMCUID` → `MRSFunc_QueryRProtect` → `McuCompiler_SetTargetChip` → `MRSFunc_FlashOperationExB`。最后一次调用用位掩码一次完成解除代码保护(32) + 全擦(8) + 编程(4) + 校验(2) + 复位运行(1)，默认 flags=47，CLK 速度 Low(3)，编程地址 0x08000000。
 
-> **读保护**：芯片处于读保护状态时写入会被拒绝（OpenOCD 报 `Read-Protect Status Currently Enabled`）。此时先在 MRS 工具栏的下载配置窗口点 **Disable Read-Protect**（见 `PUB/SCHPCB` 同包的《WCH-Link 使用说明》4.1 节），再执行 `make flash`；纯 OpenOCD 的 `flash protect ... off` 只能临时改变状态，不能替代该操作。首次烧录后一般不再出现。
+实测输出（2026-12-28）：
+
+```
+OpenDevice -> 0
+GetDeviceVersion -> 41 (major=2, minor=0)     # WCH-LinkE 固件 2.21
+GetLinkedMCUID   -> 6                          # CH32V30x 芯片 ID
+QueryRProtect    -> 4 (保护已解除)
+SetTargetChip    -> 0
+FlashOperationExB -> 0 (成功)
+```
+
+烧录后可用 OpenOCD `verify_image obj/terminal.elf` 回读校验，实测 `VERIFY_OK`。
+
+> **读保护这个坑（调试案例）**：芯片读保护开启时，OpenOCD 的 `program` / `flash write_image [erase|unlock]` / `flash write_bank` 一律报 `Read-Protect Status Currently Enabled`；在 MRS 下载配置窗口点 **Disable Read-Protect** 后，`flash protect_check 0` 显示 `Code Read-Protect status Disable`、`flash erase_sector` 也成功，但 OpenOCD 写路径仍被拒。原因是 WCH-LinkE 固件内部缓存了保护状态，OpenOCD 的 `flash protect ... off` 只改了芯片选项字节、刷新不了该缓存；而 MRS 的下载走 `McuCompilerDll.dll` 私有协议，能在同一次 FlashOperation 内带上「解除代码保护」标志。结论：命令行烧录必须走 DLL 通道，`make flash-ocd` 仅作备用。详见《WCH-Link 使用说明》4.1 节。
 
 **备选：WCHISPTool 串口 ISP**
 

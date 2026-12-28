@@ -42,7 +42,7 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 - [x] 明确硬件环境、烧录方式与引脚分配（LED1 已连 PA0）
 - [x] 定义通信协议草案与模块划分
 - [x] 建立 MRS 工程并纳入版本管理，接通 GitHub 远程
-- [x] 命令行构建脚本（Makefile）与 OpenOCD 烧录链路
+- [x] 命令行构建脚本（Makefile）与 WCH-Link 私有通道烧录（`tools/mrs_flash.py`，实测烧录+回读校验通过）
 - [x] 第 1 步固件：ADC 双通道、1 ms 时基周期采样、USART 帧收发、协议栈 v0.1
 - [x] PC 端协议工具 `tools/terminal_tool.py`（自测/版本/改周期/错误帧注入/稳定性统计）
 - [ ] 驱动层：PWM 软启动、Flash 擦写、参数掉电双备份、告警回差
