@@ -58,6 +58,10 @@ FlashOperationExB -> 0 (成功)
 
 烧录后可用 OpenOCD `verify_image obj/terminal.elf` 回读校验，实测 `VERIFY_OK`。
 
+`mrs_flash.py` 内置最多 5 次重试（间隔 300 ms）：WCH-LinkE 私有通道偶发返回
+103/104（多出现在刚被调试器挂起或芯片正在跑含 Flash 操作的固件之后），
+属链路瞬态，重试一次即可恢复，避免 NFR-7 第三方复现时误判为构建失败。
+
 > **读保护这个坑（调试案例）**：芯片读保护开启时，OpenOCD 的 `program` / `flash write_image [erase|unlock]` / `flash write_bank` 一律报 `Read-Protect Status Currently Enabled`；在 MRS 下载配置窗口点 **Disable Read-Protect** 后，`flash protect_check 0` 显示 `Code Read-Protect status Disable`、`flash erase_sector` 也成功，但 OpenOCD 写路径仍被拒。原因是 WCH-LinkE 固件内部缓存了保护状态，OpenOCD 的 `flash protect ... off` 只改了芯片选项字节、刷新不了该缓存；而 MRS 的下载走 `McuCompilerDll.dll` 私有协议，能在同一次 FlashOperation 内带上「解除代码保护」标志。结论：命令行烧录必须走 DLL 通道，`make flash-ocd` 仅作备用。详见《WCH-Link 使用说明》4.1 节。
 
 **备选：WCHISPTool 串口 ISP**
@@ -76,12 +80,13 @@ FlashOperationExB -> 0 (成功)
 - 从 `.map` 文件取 `.text` + `.rodata`（ROM）、`.data` + `.bss` + 栈（RAM）；或用 MRS 工具链自带的 `riscv-none-embed-size` 直接读 `.elf`（`make size` 已封装）。
 - 注意 `Link.ld` 生效配置是 `FLASH 288K / RAM 32K`，编译器不会自动把 ROM 卡在 128K，需要自己控制代码规模并核对产物。
 
-当前实测（`riscv-none-embed-size obj/terminal.elf`，第 1 步固件）：
+实测演进（`riscv-none-embed-size obj/terminal.elf`）：
 
 | 阶段 | text (ROM) | data | bss | RAM 合计 | 占 128K/32K 上限 |
 | --- | --- | --- | --- | --- | --- |
 | 官方 printf 空工程 | 7184 B | 152 B | 2068 B | 2220 B | 5.5% / 6.8% |
 | 第 1 步（ADC 双通道 + 协议 + 时基） | 10484 B | 160 B | 2532 B | 2692 B | 8.0% / 8.2% |
 | 第 1 步修复后（ADC 首值丢弃 + 校准值打印） | 10604 B | 160 B | 2532 B | 2692 B | 8.1% / 8.2% |
+| **v0.2.0 全功能（采集/控制/存储/通信）** | **14444 B** | **160 B** | **3036 B** | **3196 B** | **11.0% / 9.8%** |
 
-bss 中含链接脚本预留的 2048 B 栈；RAM 合计按 data + bss 计。
+bss 中含链接脚本预留的 2048 B 栈；RAM 合计按 data + bss 计。全功能版离上限仍有很大余量。

@@ -19,6 +19,7 @@ import argparse
 import ctypes
 import os
 import sys
+import time
 
 DEFAULT_MRS = r"D:/yingyong/MRS/MounRiver_Studio3"
 DEFAULT_ADDR = 0x08000000
@@ -118,7 +119,14 @@ def main():
         print("SetTargetChip    -> %d" % r)
         print("FlashOperationExB(uid=%d, clk=%d, flags=%d, addr=0x%08X) ..." %
               (uid, args.clk, args.flags, args.address))
-        r = f["flash"](uid, args.clk, args.flags, args.address, hex_arg)
+        # WCH-LinkE 偶发返回 103/104（芯片正在跑固件、刚被调试器挂起后状态未刷新），
+        # 重试即可，属于链路瞬态而非固件问题。NFR-7 第三方复现时避免误判为失败。
+        for attempt in range(1, 6):
+            r = f["flash"](uid, args.clk, args.flags, args.address, hex_arg)
+            if r == 0:
+                break
+            print("  第 %d 次下载返回 %d，重试 ..." % (attempt, r))
+            time.sleep(0.3)
         print("FlashOperationExB -> %d (%s)" % (r, "成功" if r == 0 else "失败"))
         return 0 if r == 0 else 1
     finally:

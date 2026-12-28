@@ -10,7 +10,9 @@
 #include "timebase.h"
 #include "debug.h"
 
-static int16_t  g_cal_val = 0;                 /* ADC 校准偏移 */
+static int16_t  g_cal_val = 0;                 /* ADC 上电自校准值（芯片自带） */
+static int16_t  g_cal_temp_off = 0;            /* 用户可设：温度通道校准偏移 */
+static int16_t  g_cal_vref_off = 0;            /* 用户可设：基准通道校准偏移 */
 static uint16_t g_temp_win[FILTER_WINDOW];
 static uint16_t g_vref_win[FILTER_WINDOW];
 static uint8_t  g_win_idx = 0;
@@ -69,13 +71,19 @@ static uint16_t adc_read_channel(uint8_t ch)
     return (uint16_t)ADC_GetConversionValue(ADC1);
 }
 
-/* 校准值补偿，与官方 Get_ConversionVal 同逻辑 */
-static uint16_t adc_apply_cal(uint16_t v)
+/* 校准值补偿：芯片自校准值 + 用户可设的通道偏移，与官方 Get_ConversionVal 同逻辑 */
+static uint16_t adc_apply_cal(uint16_t v, int16_t user_off)
 {
-    int32_t r = (int32_t)v + g_cal_val;
-    if(v == 0 || r < 0)  return 0;
-    if(v == 4095 || r > 4095) return 4095;
+    int32_t r = (int32_t)v + g_cal_val + user_off;
+    if(r < 0)  return 0;
+    if(r > 4095) return 4095;
     return (uint16_t)r;
+}
+
+void adc_sampler_set_cal(int16_t temp_off, int16_t vref_off)
+{
+    g_cal_temp_off = temp_off;
+    g_cal_vref_off = vref_off;
 }
 
 static uint16_t win_average(const uint16_t *w, uint8_t n)
@@ -127,8 +135,8 @@ int adc_sampler_poll(sample_t *out)
     if((int32_t)(now - g_next_ms) >= 0)   /* 落后超过一个周期则直接对齐当前时刻 */
         g_next_ms = now + g_period_ms;
 
-    t_raw = adc_apply_cal(adc_read_channel(ADC_Channel_TempSensor));
-    v_raw = adc_apply_cal(adc_read_channel(ADC_Channel_Vrefint));
+    t_raw = adc_apply_cal(adc_read_channel(ADC_Channel_TempSensor), g_cal_temp_off);
+    v_raw = adc_apply_cal(adc_read_channel(ADC_Channel_Vrefint),     g_cal_vref_off);
 
     g_temp_win[g_win_idx] = t_raw;
     g_vref_win[g_win_idx] = v_raw;

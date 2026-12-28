@@ -35,14 +35,24 @@ except ImportError:
 
 HEAD = b"\xaa\x55"
 TAIL = 0x0D
-PAYLOAD_MAX = 64
+PAYLOAD_MAX = 255
 FRAME_FIXED_LEN = 8
 CRC_INIT = 0xFFFF
 CRC_POLY = 0x1021
+RECORD_SIZE = 32
+HIST_RSP_PREFIX = 5
 
 CMD_VERSION = 0x01
 CMD_REPORT = 0x02
 CMD_SET_PERIOD = 0x10
+CMD_SET_CAL = 0x11
+CMD_SET_OUTPUT = 0x12
+CMD_SET_ALARM = 0x13
+CMD_GET_PARAM = 0x14
+CMD_GET_STATUS = 0x15
+CMD_READ_HIST = 0x20
+CMD_HIST_PAGE = 0x21
+CMD_TRIGGER = 0x30
 CMD_ACK = 0x0F
 CMD_NAK = 0xFF
 
@@ -153,11 +163,17 @@ def read_frames(ser, parser, seconds: float, on_frame=None):
 
 def fmt_report(f):
     p = f["payload"]
-    if f["cmd"] == CMD_REPORT and len(p) >= 19:
+    if f["cmd"] == CMD_REPORT and len(p) >= 21:
         seq, ts, tr, vr, tc, vm, period = struct.unpack_from("<IIHHHhH", p, 0)
         state = p[18]
+        extra = ""
+        if len(p) >= 25:
+            extra = f" PWM={struct.unpack_from('<H', p, 21)[0]}/{struct.unpack_from('<H', p, 23)[0]}"
         return (f"REPORT seq={seq} t={ts}ms T_raw={tr} Vref_raw={vr} "
-                f"T={tc/10:.1f}C Vref={vm}mV period={period}ms state={state}")
+                f"T={tc/10:.1f}C Vref={vm}mV period={period}ms state={state}{extra}")
+    if f["cmd"] == CMD_HIST_PAGE and len(p) >= HIST_RSP_PREFIX:
+        st = struct.unpack_from("<I", p, 0)[0]
+        return f"HIST_PAGE start={st} count={p[4]} records={(len(p)-HIST_RSP_PREFIX)//RECORD_SIZE}"
     if f["cmd"] == CMD_ACK:
         return f"ACK  seq={f['seq']} payload={p!r} ({p.rstrip(bytes([0])).decode('ascii', 'replace') if p else ''})"
     if f["cmd"] == CMD_NAK:
@@ -184,8 +200,9 @@ def cmd_selftest():
     raw = bytearray(build(CMD_VERSION, 1)); raw[-1] = 0x00
     print(f"  帧尾错误被拒 -> {'OK' if FrameParser.parse(bytes(raw)) is None else 'FAIL'}")
     ok &= FrameParser.parse(bytes(raw)) is None
+    # PAYLOAD_MAX=255 时 LEN 为单字节、无法越界，改测「声明 LEN 与实际帧长不符」
     raw = bytearray(build(CMD_VERSION, 1)); raw[3] = 0x7F
-    print(f"  LEN 越界被拒 -> {'OK' if FrameParser.parse(bytes(raw)) is None else 'FAIL'}")
+    print(f"  LEN 与帧长不符被拒 -> {'OK' if FrameParser.parse(bytes(raw)) is None else 'FAIL'}")
     ok &= FrameParser.parse(bytes(raw)) is None
     p = FrameParser()
     got = p.feed(b"noise\r\n" + build(CMD_ACK, 3, b"\x01\x00"))
@@ -298,15 +315,16 @@ def cmd_inject_errors(args):
     parser = FrameParser()
     base = build(CMD_SET_PERIOD, 0xC3, struct.pack("<I", 9999))
     cases = []
+    # 三类差错帧循环注入：CRC 错 / 帧尾错 / 帧头错。
+    # （PAYLOAD_MAX=255 时 LEN 单字节无法越界，不再造 LEN 越界用例，
+    #   避免超长声明让设备帧对齐状态机持续等待而吞掉后续正常帧。）
     for i in range(args.count):
-        m = i % 4
+        m = i % 3
         b = bytearray(base)
         if m == 0:
             b[-3] ^= 0x01                 # CRC 错
         elif m == 1:
             b[-1] = 0x00                 # 帧尾错
-        elif m == 2:
-            b[3] = 0x7F                   # LEN 越界
         else:
             b[1] = 0x00                   # 帧头错
         cases.append(bytes(b))
@@ -382,6 +400,157 @@ def cmd_monitor(args):
     return 0
 
 
+def _request(args, cmd, payload, wait=0.6):
+    """发一条命令并收回应答帧（打开时即非阻塞、预热一帧，中途不动串口参数）。"""
+    ser = open_serial(args.port, args.baud)
+    parser = FrameParser()
+    warmup_link(ser, parser)
+    t0 = time.perf_counter()
+    ser.write(build(cmd, 0x90, payload))
+    frames = read_frames(ser, parser, wait)
+    ser.close()
+    for f in frames:
+        tag = f"应答时延={(f['pc_time']-t0)*1000:.2f}ms" if f["cmd"] == CMD_ACK else ""
+        print(f"  {fmt_report(f)} {tag}")
+    return frames
+
+
+def cmd_get_param(args):
+    frames = _request(args, CMD_GET_PARAM, b"")
+    for f in frames:
+        if f["cmd"] == CMD_ACK and len(f["payload"]) == 32:
+            p = f["payload"]
+            print("  --- 当前运行参数（掉电保存区读回）---")
+            print(f"  采样周期   = {struct.unpack_from('<I', p, 0)[0]} ms")
+            print(f"  校准偏移   = 温度 {struct.unpack_from('<h', p, 4)[0]}, "
+                  f"基准 {struct.unpack_from('<h', p, 6)[0]}")
+            print(f"  PWM 目标   = {struct.unpack_from('<H', p, 8)[0]} /1000")
+            print(f"  软启动时间 = {struct.unpack_from('<H', p, 10)[0]} ms")
+            print(f"  告警源     = {p[12]} (0温度/1基准)")
+            print(f"  告警高阈值 = {struct.unpack_from('<h', p, 13)[0]}")
+            print(f"  恢复低阈值 = {struct.unpack_from('<h', p, 15)[0]} (回差)")
+            return 0
+    print("  未收到参数应答")
+    return 1
+
+
+def cmd_status(args):
+    frames = _request(args, CMD_GET_STATUS, b"")
+    for f in frames:
+        if f["cmd"] == CMD_ACK and len(f["payload"]) >= 22:
+            p = f["payload"]
+            print("  --- 系统状态 ---")
+            print(f"  下一条记录序号 = {struct.unpack_from('<I',p,0)[0]}, "
+                  f"已写入记录总数 = {struct.unpack_from('<I',p,4)[0]}")
+            print(f"  参数提交序号   = {struct.unpack_from('<I',p,8)[0]}, "
+                  f"有效页 = {'B' if p[12] else 'A'}")
+            print(f"  系统状态       = {p[13]} (0正常/1告警/2故障), "
+                  f"PWM 目标/实际输出 = {struct.unpack_from('<H',p,14)[0]}/"
+                  f"{struct.unpack_from('<H',p,16)[0]}")
+            print(f"  采样周期       = {struct.unpack_from('<H',p,18)[0]} ms, "
+                  f"非法帧={p[20]}, 溢出={p[21]}")
+            return 0
+    print("  未收到状态应答")
+    return 1
+
+
+def cmd_set_output(args):
+    frames = _request(args, CMD_SET_OUTPUT, struct.pack("<HH", args.target, args.ramp))
+    for f in frames:
+        if f["cmd"] == CMD_ACK and len(f["payload"]) == 4:
+            print(f"  软启动已触发：目标={struct.unpack_from('<H',f['payload'],0)[0]}, "
+                  f"过渡时间={struct.unpack_from('<H',f['payload'],2)[0]}ms")
+            return 0
+    return 1
+
+
+def cmd_set_cal(args):
+    frames = _request(args, CMD_SET_CAL, struct.pack("<hh", args.temp, args.vref))
+    return 0 if any(f["cmd"] == CMD_ACK for f in frames) else 1
+
+
+def cmd_set_alarm(args):
+    frames = _request(args, CMD_SET_ALARM,
+                      bytes([args.src]) + struct.pack("<hH", args.high, args.hyst))
+    return 0 if any(f["cmd"] == CMD_ACK for f in frames) else 1
+
+
+def cmd_trigger(args):
+    frames = _request(args, CMD_TRIGGER, bytes([args.action]))
+    return 0 if any(f["cmd"] == CMD_ACK for f in frames) else 1
+
+
+def parse_record(b):
+    return {
+        "seq": struct.unpack_from("<I", b, 0)[0],
+        "timestamp_ms": struct.unpack_from("<I", b, 4)[0],
+        "temp_raw": struct.unpack_from("<H", b, 8)[0],
+        "vref_raw": struct.unpack_from("<H", b, 10)[0],
+        "temp_0p1c": struct.unpack_from("<h", b, 12)[0],
+        "vref_mv": struct.unpack_from("<H", b, 14)[0],
+        "period_ms": struct.unpack_from("<H", b, 16)[0],
+        "pwm_target": struct.unpack_from("<H", b, 18)[0],
+        "pwm_actual": struct.unpack_from("<H", b, 20)[0],
+        "sys_state": b[22],
+        "magic": struct.unpack_from("<I", b, 24)[0],
+        "crc": struct.unpack_from("<H", b, 28)[0],
+    }
+
+
+def cmd_history(args):
+    """分页读取历史记录并导出 CSV，验证序号连续与记录字段。"""
+    ser = open_serial(args.port, args.baud)
+    parser = FrameParser()
+    warmup_link(ser, parser)
+    rows = []
+    start = args.start
+    page = 0
+    print(f"从序号 {start} 起分页读取，最多 {args.count} 条，端口 {args.port} ...")
+    while len(rows) < args.count and page < 200:
+        want = min(7, args.count - len(rows))
+        ser.write(build(CMD_READ_HIST, 0x90 + (page & 0x0F),
+                        struct.pack("<I", start) + bytes([want])))
+        frames = read_frames(ser, parser, 0.45)
+        pages = [f for f in frames if f["cmd"] == CMD_HIST_PAGE]
+        if not pages:
+            print(f"  第 {page+1} 页无应答，停止")
+            break
+        f = pages[0]
+        p = f["payload"]
+        n = p[4] if len(p) >= HIST_RSP_PREFIX else 0
+        got = 0
+        for k in range(n):
+            off = HIST_RSP_PREFIX + k * RECORD_SIZE
+            if off + RECORD_SIZE > len(p):
+                break
+            rows.append(parse_record(p[off:off + RECORD_SIZE]))
+            got += 1
+        print(f"  第 {page+1} 页: 起始序号 {struct.unpack_from('<I',p,0)[0]}, "
+              f"返回 {got} 条, 累计 {len(rows)}")
+        if got == 0:
+            break
+        start = rows[-1]["seq"] + 1
+        page += 1
+    ser.close()
+
+    if not rows:
+        print("未读到历史记录")
+        return 1
+    gaps = sum(1 for a, b in zip(rows, rows[1:]) if b["seq"] != a["seq"] + 1)
+    print(f"\n=== 历史记录 ===")
+    print(f"共 {len(rows)} 条，序号 {rows[0]['seq']} ~ {rows[-1]['seq']}，断链 {gaps} 次")
+    print(f"  首条: {rows[0]}")
+    print(f"  末条: {rows[-1]}")
+    if args.csv:
+        os.makedirs(os.path.dirname(args.csv) or ".", exist_ok=True)
+        with open(args.csv, "w", newline="", encoding="utf-8-sig") as fp:
+            w = csv.DictWriter(fp, fieldnames=list(rows[0].keys()))
+            w.writeheader()
+            w.writerows(rows)
+        print(f"CSV 已导出: {args.csv}")
+    return 0 if gaps == 0 else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description="CH32V307 终端 PC 端验证工具")
     sub = ap.add_subparsers(dest="cmd")
@@ -418,6 +587,46 @@ def main():
     p.add_argument("--csv", default="")
     p.add_argument("--verbose", action="store_true")
 
+    p = sub.add_parser("get-param", help="读回全部运行参数（验证掉电保存）")
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+
+    p = sub.add_parser("status", help="读回记录计数、参数序号与系统状态")
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+
+    p = sub.add_parser("set-output", help="设置 PWM 输出目标并触发软启动")
+    p.add_argument("target", type=int, help="占空比 0~1000")
+    p.add_argument("ramp", type=int, nargs="?", default=1000, help="过渡时间 ms")
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+
+    p = sub.add_parser("set-cal", help="设置通道校准偏移")
+    p.add_argument("temp", type=int)
+    p.add_argument("vref", type=int)
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+
+    p = sub.add_parser("set-alarm", help="设置告警源/高阈值/回差")
+    p.add_argument("src", type=int, choices=[0, 1])
+    p.add_argument("high", type=int)
+    p.add_argument("hyst", type=int)
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+
+    p = sub.add_parser("trigger", help="触发告警/故障/恢复链路（NFR-6）")
+    p.add_argument("action", type=int, choices=[0, 1, 2],
+                   help="0 清除 / 1 强制告警 / 2 强制故障")
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+
+    p = sub.add_parser("history", help="分页读取历史记录并导出 CSV")
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+    p.add_argument("--start", type=int, default=1)
+    p.add_argument("--count", type=int, default=28)
+    p.add_argument("--csv", default="")
+
     args = ap.parse_args()
     if args.cmd == "selftest":
         return cmd_selftest()
@@ -431,6 +640,20 @@ def main():
         return cmd_inject_errors(args)
     if args.cmd == "monitor":
         return cmd_monitor(args)
+    if args.cmd == "get-param":
+        return cmd_get_param(args)
+    if args.cmd == "status":
+        return cmd_status(args)
+    if args.cmd == "set-output":
+        return cmd_set_output(args)
+    if args.cmd == "set-cal":
+        return cmd_set_cal(args)
+    if args.cmd == "set-alarm":
+        return cmd_set_alarm(args)
+    if args.cmd == "trigger":
+        return cmd_trigger(args)
+    if args.cmd == "history":
+        return cmd_history(args)
     ap.print_help()
     return 0
 

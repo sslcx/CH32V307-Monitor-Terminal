@@ -14,6 +14,8 @@
 #define CMD_SET_CAL     0x11    /* PC -> 设备：设置通道校准参数 */
 #define CMD_SET_OUTPUT  0x12    /* PC -> 设备：设置输出目标（PWM 占空比） */
 #define CMD_SET_ALARM   0x13    /* PC -> 设备：设置告警阈值与回差 */
+#define CMD_GET_PARAM   0x14    /* PC -> 设备：读回当前全部运行参数（验证掉电保存） */
+#define CMD_GET_STATUS  0x15    /* PC -> 设备：读回记录计数、参数序号与系统状态 */
 #define CMD_READ_HIST   0x20    /* PC -> 设备：历史数据分页读取 */
 #define CMD_HIST_PAGE   0x21    /* 设备 -> PC：历史数据页导出 */
 #define CMD_TRIGGER     0x30    /* PC -> 设备：触发告警/异常恢复测试链路 */

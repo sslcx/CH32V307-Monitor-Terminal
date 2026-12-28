@@ -26,6 +26,9 @@ void     adc_sampler_set_period(uint32_t ms);
 uint32_t adc_sampler_get_period(void);
 int16_t  adc_sampler_get_cal(void);
 
+/* 用户可设的通道校准偏移（原始码值），由参数区恢复并经命令 0x11 配置 */
+void     adc_sampler_set_cal(int16_t temp_off, int16_t vref_off);
+
 /* 主循环轮询：到达采样点返回 1 并填充 out，否则返回 0 */
 int      adc_sampler_poll(sample_t *out);
 

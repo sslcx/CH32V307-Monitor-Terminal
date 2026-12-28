@@ -33,9 +33,24 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 1. 安装 MounRiver Studio（其自带 RISC-V 工具链、make 与 OpenOCD），在 `firmware/zuoye/` 下执行 `make` 完成命令行构建；或按 `docs/build-and-flash.md` 导入 MRS 工程编译。
 2. WCH-Link 接调试接口，`make flash` 烧录（首次若提示读保护，先在 MRS 下载配置里点 Disable Read-Protect）。
 3. WCH-LinkE 的 CDC 虚拟串口（设备管理器中为 `WCH-Link SERIAL (COM3)`）直接连 PC，执行 `python tools/terminal_tool.py version --port COM3`，收到版本应答即表示链路正常。WCH-LinkE 板上的 RX/TX 排针需接 PA9/PA10 并共地（《WCH-Link 使用说明》1.3 节）。
-4. 用 `tools/terminal_tool.py` 的 `set-period` / `monitor` / `inject-errors` 完成协议测试、周期与断链统计、错误帧拦截验证并导出 CSV。
+4. 用 `tools/terminal_tool.py` 完成协议测试与实测数据采集，常用子命令：
 
-> 当前已完成第 1 步固件（ADC 双通道 + 1 ms 时基周期采样 + 协议帧收发）与 PC 端协议工具；PWM 软启动、Flash 记录、参数掉电保护、告警回差与 NFR 全量实测待后续步骤。
+| 子命令 | 用途 |
+| --- | --- |
+| `version` / `status` / `get-param` | 版本查询、系统状态、运行参数读回 |
+| `set-period` / `set-cal` / `set-output` / `set-alarm` | 参数配置（立即生效、掉电保存） |
+| `set-output <target> <ramp_ms>` | 触发 PWM 软启动 |
+| `trigger <0\|1\|2>` | 清除 / 强制告警 / 强制故障（NFR-6 现场触发） |
+| `monitor --duration N --csv X` | 连续监测、周期偏差与断链统计，导出 CSV |
+| `latency --count 20 --csv X` | NFR-1 应答时延逐次实测 |
+| `inject-errors --count 30` | 差错帧批量注入，验证全部拦截 |
+| `history --start 1 --count 28 --csv X` | 历史记录分页导出 |
+| `selftest` | 纯 PC 端协议自测（无需板子） |
+
+20 次复位注入用 `python tools/reset_injection_test.py --count 20 --csv artifacts/nfr4_reset.csv`。
+完整命令与帧格式见 [docs/protocol.md](docs/protocol.md)，逐条实测数据见 [docs/verification.md](docs/verification.md)。
+
+> 固件 v0.2.0 已实现全部 7 项 FS；NFR-1/2/4/5/6/7 已实测达标，NFR-3 三十分钟稳定性监测数据在 `artifacts/nfr3_stability.csv`。
 
 ## 开发进度
 
@@ -45,8 +60,9 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 - [x] 命令行构建脚本（Makefile）与 WCH-Link 私有通道烧录（`tools/mrs_flash.py`，实测烧录+回读校验通过）
 - [x] 第 1 步固件：ADC 双通道、1 ms 时基周期采样、USART 帧收发、协议栈 v0.1
 - [x] PC 端协议工具 `tools/terminal_tool.py`（自测/版本/时延实测/改周期/错误帧注入/稳定性统计）
-- [x] 第 1 步实测回归：NFR-1 应答 4.53 ms、NFR-2 周期偏差 0.12%、NFR-4 错误帧全拦截，详见 `docs/verification.md`
-- [ ] 驱动层：PWM 软启动、Flash 擦写、参数掉电双备份、告警回差
-- [ ] 应用层：记录环形管理、历史分页导出、异常恢复链路
-- [ ] NFR-1 ~ NFR-7 逐条实测并归档原始数据
-- [ ] 设计报告 PDF、使用文档、编译产物与资源占用表
+- [x] 第 1 步实测回归：NFR-1 应答 4.53 ms、NFR-2 周期偏差 0.12%、NFR-4 错误帧全拦截
+- [x] v0.2.0 全功能固件：PWM 线性软启动、Flash 记录循环覆盖、参数双备份、告警回差、LED 三态
+- [x] 通信协议补齐 0x11~0x15 / 0x20 / 0x21 / 0x30 命令与历史分页导出
+- [x] NFR-1/2/4/5/6/7 逐条实测并归档原始数据（详见 `docs/verification.md`）
+- [ ] NFR-3 三十分钟稳定性监测（后台运行中，结果写入 `artifacts/nfr3_stability.csv`）
+- [ ] 设计报告 PDF、附录（第三方组件清单/代码量统计/版本记录）、编译产物归档
