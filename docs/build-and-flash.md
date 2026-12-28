@@ -8,8 +8,8 @@
 
 ## 构建
 
-1. 打开 MounRiver Studio，导入 `firmware/` 下的工程（File → Import → Existing Projects into Workspace）。
-2. 确认目标芯片为 CH32V307VCT6，链接脚本使用 `EXAM/SRC/Ld/Link.ld`。
+1. 打开 MounRiver Studio，导入 `firmware/zuoye/` 工程（File → Import → Existing Projects into Workspace），工程名 `zuoye`，NoneOS / RISC-V / Executable / CH32V307VCT。
+2. 工程自带 `Ld/Link.ld`，生效配置为 FLASH 288K / RAM 32K；构建输出目录为 `obj/`，MRS 编译配置已开启 Create flash image、Create extended listing、Print size，可得到 `.hex`、`.lst` 和 size 输出。
 3. 编译工程，产物落在工程 `obj/` 目录（`.elf`、`.hex`、`.map`）。
 4. 把 `.hex`（或 `.elf`）与资源占用表复制到 `artifacts/` 一并提交。
 

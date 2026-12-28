@@ -21,7 +21,7 @@
 ## 目录结构
 
 ```
-firmware/    固件源码（src/ 实现，inc/ 头文件）
+firmware/    MounRiver Studio 工程 zuoye/（User/ 下为自写源码，其余为官方驱动库）
 tools/       PC 端上位机脚本（协议测试、历史导出、稳定性与断电注入记录）
 tests/       测试用例、实测原始数据与结论
 docs/        设计文档、协议定义、构建烧录说明
@@ -30,17 +30,18 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 
 ## 从零构建、烧录、运行
 
-1. 安装 MounRiver Studio，按 `docs/build-and-flash.md` 导入 `firmware/` 下的工程文件并编译。
+1. 安装 MounRiver Studio，按 `docs/build-and-flash.md` 导入 `firmware/zuoye/` 工程（工程名 zuoye，NoneOS / RISC-V / Executable / CH32V307VCT）并编译。
 2. 用 WCH-Link 连接调试接口，在 MRS 中下载固件；也可按文档走 WCHISPTool 串口 ISP。
 3. USB-TTL 接 PA9/PA10，PC 端打开串口工具（默认 115200），按 `docs/protocol.md` 的帧格式发版本查询命令，收到应答即表示链路正常。
 4. 运行 `tools/` 下的上位机脚本完成协议测试与数据导出。
 
-> 当前仓库处于初始化阶段，固件源码与上位机脚本尚未落地，以上步骤中第 3、4 步待代码实现后可用。已完成的是目录骨架、硬件引脚分配、环境说明和协议草案。
+> MRS 工程骨架已纳入仓库，可完成第 1、2 步；固件功能代码与 PC 上位机脚本尚未落地，第 3、4 步待代码实现后可用。
 
 ## 开发进度
 
-- [x] 明确硬件环境、烧录方式与引脚分配
+- [x] 明确硬件环境、烧录方式与引脚分配（LED1 已连 PA0）
 - [x] 定义通信协议草案与模块划分
+- [x] 建立 MRS 工程并纳入版本管理
 - [ ] 驱动层：ADC 双通道、定时采样、PWM、USART 帧收发、Flash 擦写、RTC 时间戳
 - [ ] 应用层：协议栈、记录环形管理、参数双备份、软启动与告警回差
 - [ ] NFR-1 ~ NFR-7 逐条实测并归档原始数据

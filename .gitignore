@@ -1,9 +1,8 @@
-# MounRiver Studio / Eclipse 工程临时文件
+# MounRiver Studio / Eclipse 构建产物
+# 注意：Debug/ 是官方调试支持源码目录（debug.c / debug.h），不能忽略
 .settings/
 .metadata/
 obj/
-Debug/
-Release/
 *.o
 *.d
 *.su
