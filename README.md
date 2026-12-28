@@ -65,4 +65,9 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 - [x] 通信协议补齐 0x11~0x15 / 0x20 / 0x21 / 0x30 命令与历史分页导出
 - [x] NFR-1/2/4/5/6/7 逐条实测并归档原始数据（详见 `docs/verification.md`）
 - [ ] NFR-3 三十分钟稳定性监测（后台运行中，结果写入 `artifacts/nfr3_stability.csv`）
-- [ ] 设计报告 PDF、附录（第三方组件清单/代码量统计/版本记录）、编译产物归档
+- [x] 设计报告 PDF 与源文件（`report/设计报告.pdf` / `report/设计报告.docx`，按作业模板套版）
+- [x] 附录（第三方组件清单/代码量统计/版本记录）与编译产物归档（`artifacts/terminal.hex`、`artifacts/size.txt`）
+
+## 设计报告
+
+按 `大作业模版.docx` 的版式与章节骨架套版生成，正文中文仿宋、西文 Times New Roman、小四、固定 24 磅行距，图表名五号（表名在表上、图名在图下）。源文件为 `report/设计报告.docx`，提交版为 `report/设计报告.pdf`。报告内容取自本目录 `docs/` 下设计文档、`docs/verification.md` 的逐条实测记录与 `artifacts/` 原始数据。封面组员表「负责的工作」两格需按实际分工填写。
