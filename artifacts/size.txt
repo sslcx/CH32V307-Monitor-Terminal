@@ -1,0 +1,24 @@
+# NFR-5 资源占用（v0.2.0，riscv-none-embed-size obj/terminal.elf）
+
+   text	   data	    bss	    dec	    hex	filename
+  14444	    160	   3036	  17640	   44e8	firmware/zuoye/obj/terminal.elf
+
+# 分节明细
+firmware/zuoye/obj/terminal.elf  :
+section         size        addr
+.init              4         0x0
+.vector          444         0x4
+.text          13996       0x1c0
+.fini              0      0x386c
+.dalign            0   0x20000000
+.dlalign           0      0x386c
+.data            160   0x20000000
+.bss             988   0x200000a0
+.stack          2048   0x20007800
+.comment          51         0x0
+.debug_frame    2240         0x0
+.stab            132         0x0
+.stabstr         279         0x0
+Total          20342
+
+
