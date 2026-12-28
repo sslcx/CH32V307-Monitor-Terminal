@@ -119,23 +119,35 @@ class FrameParser:
         return {"cmd": raw[2], "len": ln, "seq": raw[4], "payload": bytes(raw[5:5 + ln])}
 
 
-def open_serial(port: str, baud: int = 115200, timeout: float = 0.05):
+def open_serial(port: str, baud: int = 115200, timeout: float = 0):
+    # 全程非阻塞：一次设好，中途不再调用 SetCommTimeouts（反复改 timeout
+    # 会干扰 WCH-LinkE 的 CDC 传输，导致命令帧偶发丢失）。
     s = serial.Serial(port, baud, timeout=timeout)
+    # CDC 刚打开时链路尚未稳定，等待后再清缓冲
+    time.sleep(0.1)
     s.reset_input_buffer()
     return s
 
 
 def read_frames(ser, parser, seconds: float, on_frame=None):
-    end = time.time() + seconds
+    """非阻塞轮询读帧。
+
+    不能用 ser.read(4096) 配 timeout=0.05：Windows CDC 串口在有数据时仍可能
+    等满一次超时才返回，会把约 50 ms 的系统性偏差算进命令应答时延（NFR-1）。
+    改为 timeout=0 + 0.5 ms 轮询，并用 perf_counter 做微秒级计时。
+    """
+    end = time.perf_counter() + seconds
     frames = []
-    while time.time() < end:
+    while time.perf_counter() < end:
         data = ser.read(4096)
         if data:
             for f in parser.feed(data):
-                f["pc_time"] = time.time()
+                f["pc_time"] = time.perf_counter()
                 frames.append(f)
                 if on_frame:
                     on_frame(f)
+        else:
+            time.sleep(0.0005)
     return frames
 
 
@@ -183,31 +195,95 @@ def cmd_selftest():
     return 0 if ok else 1
 
 
+def drain_acks(ser, parser, seconds: float):
+    """非阻塞收帧，返回 [(frame, 收帧时刻)]，时刻用 perf_counter。"""
+    end = time.perf_counter() + seconds
+    out = []
+    while time.perf_counter() < end:
+        data = ser.read(4096)
+        if data:
+            for f in parser.feed(data):
+                out.append((f, time.perf_counter()))
+        else:
+            time.sleep(0.0005)
+    return out
+
+
+def warmup_link(ser, parser):
+    """WCH-LinkE CDC 打开后首帧偶发丢失，先发一帧不计入统计。"""
+    ser.write(build(CMD_VERSION, 0x00))
+    drain_acks(ser, parser, 0.3)
+
+
 def cmd_version(args):
     ser = open_serial(args.port, args.baud)
     parser = FrameParser()
-    t0 = time.time()
+    warmup_link(ser, parser)
+    t0 = time.perf_counter()
     ser.write(build(CMD_VERSION, 0xA1))
     frames = read_frames(ser, parser, 0.6)
     ser.close()
     for f in frames:
-        print(f"  {fmt_report(f)}  应答时延={(f['pc_time']-t0)*1000:.1f}ms")
+        tag = f"应答时延={(f['pc_time']-t0)*1000:.2f}ms" if f["cmd"] == CMD_ACK else "(非应答帧)"
+        print(f"  {fmt_report(f)}  {tag}")
     if not any(f["cmd"] == CMD_ACK for f in frames):
         print("  未收到版本应答，检查接线/波特率/读保护")
         return 1
     return 0
 
 
+def cmd_latency(args):
+    """NFR-1 逐次实测：一次打开串口，连续发命令，统计每次 ACK 时延。"""
+    ser = open_serial(args.port, args.baud)
+    parser = FrameParser()
+    warmup_link(ser, parser)
+    rows = []
+    print(f"连续测 {args.count} 次命令应答，端口 {args.port} ...")
+    for i in range(args.count):
+        seq = (0xA0 + i) & 0xFF
+        t0 = time.perf_counter()
+        ser.write(build(CMD_VERSION, seq))
+        acks = [(f, t) for f, t in drain_acks(ser, parser, args.timeout)
+                if f["cmd"] == CMD_ACK]
+        if acks:
+            f, t = acks[0]
+            ms = (t - t0) * 1000.0
+            rows.append({"index": i + 1, "seq": f["seq"], "latency_ms": round(ms, 2)})
+            print(f"  {i+1:>3}: seq={f['seq']:<3} 应答时延={ms:.2f} ms")
+        else:
+            print(f"  {i+1:>3}: 无应答")
+        time.sleep(args.gap / 1000.0)
+    ser.close()
+
+    if not rows:
+        print("未收到任何应答")
+        return 1
+    vals = [r["latency_ms"] for r in rows]
+    avg, mx, mn = sum(vals) / len(vals), max(vals), min(vals)
+    print("\n=== NFR-1 命令应答时延 ===")
+    print(f"样本数 {len(vals)}，平均 {avg:.2f} ms，最大 {mx:.2f} ms，最小 {mn:.2f} ms")
+    print(f"指标 ≤50 ms -> {'达标' if mx <= 50 else '不达标'}")
+    if args.csv:
+        os.makedirs(os.path.dirname(args.csv) or ".", exist_ok=True)
+        with open(args.csv, "w", newline="", encoding="utf-8-sig") as fp:
+            w = csv.DictWriter(fp, fieldnames=["index", "seq", "latency_ms"])
+            w.writeheader()
+            w.writerows(rows)
+        print(f"CSV 已导出: {args.csv}")
+    return 0 if mx <= 50 else 1
+
+
 def cmd_set_period(args):
     ser = open_serial(args.port, args.baud)
     parser = FrameParser()
     req = build(CMD_SET_PERIOD, 0xB2, struct.pack("<I", args.ms))
-    t0 = time.time()
+    t0 = time.perf_counter()
     ser.write(req)
     frames = read_frames(ser, parser, 0.6)
     ser.close()
     for f in frames:
-        print(f"  {fmt_report(f)}  应答时延={(f['pc_time']-t0)*1000:.1f}ms")
+        tag = f"应答时延={(f['pc_time']-t0)*1000:.2f}ms" if f["cmd"] == CMD_ACK else "(非应答帧)"
+        print(f"  {fmt_report(f)}  {tag}")
     for f in frames:
         if f["cmd"] == CMD_ACK and len(f["payload"]) == 4:
             print(f"  实际生效周期 = {struct.unpack('<I', f['payload'])[0]} ms")
@@ -316,6 +392,14 @@ def main():
     p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
     p.add_argument("--baud", type=int, default=115200)
 
+    p = sub.add_parser("latency", help="NFR-1 命令应答时延逐次实测")
+    p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
+    p.add_argument("--baud", type=int, default=115200)
+    p.add_argument("--count", type=int, default=20)
+    p.add_argument("--timeout", type=float, default=0.35)
+    p.add_argument("--gap", type=int, default=150, help="两次命令间隔 ms")
+    p.add_argument("--csv", default="")
+
     p = sub.add_parser("set-period", help="设置采样周期（立即生效）")
     p.add_argument("ms", type=int)
     p.add_argument("--port", default=os.environ.get("TERMINAL_PORT", "COM3"))
@@ -339,6 +423,8 @@ def main():
         return cmd_selftest()
     if args.cmd == "version":
         return cmd_version(args)
+    if args.cmd == "latency":
+        return cmd_latency(args)
     if args.cmd == "set-period":
         return cmd_set_period(args)
     if args.cmd == "inject-errors":

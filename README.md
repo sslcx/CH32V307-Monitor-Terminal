@@ -44,7 +44,8 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 - [x] 建立 MRS 工程并纳入版本管理，接通 GitHub 远程
 - [x] 命令行构建脚本（Makefile）与 WCH-Link 私有通道烧录（`tools/mrs_flash.py`，实测烧录+回读校验通过）
 - [x] 第 1 步固件：ADC 双通道、1 ms 时基周期采样、USART 帧收发、协议栈 v0.1
-- [x] PC 端协议工具 `tools/terminal_tool.py`（自测/版本/改周期/错误帧注入/稳定性统计）
+- [x] PC 端协议工具 `tools/terminal_tool.py`（自测/版本/时延实测/改周期/错误帧注入/稳定性统计）
+- [x] 第 1 步实测回归：NFR-1 应答 4.53 ms、NFR-2 周期偏差 0.12%、NFR-4 错误帧全拦截，详见 `docs/verification.md`
 - [ ] 驱动层：PWM 软启动、Flash 擦写、参数掉电双备份、告警回差
 - [ ] 应用层：记录环形管理、历史分页导出、异常恢复链路
 - [ ] NFR-1 ~ NFR-7 逐条实测并归档原始数据

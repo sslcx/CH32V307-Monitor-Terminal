@@ -8,6 +8,7 @@
 *********************************************************************************/
 #include "adc_sampler.h"
 #include "timebase.h"
+#include "debug.h"
 
 static int16_t  g_cal_val = 0;                 /* ADC 校准偏移 */
 static uint16_t g_temp_win[FILTER_WINDOW];
@@ -54,7 +55,15 @@ static void adc_hw_init(void)
 
 static uint16_t adc_read_channel(uint8_t ch)
 {
+    /* 通道切换后采样电容需要重新充电，首次转换结果不可用。
+       官方 Get_ADC_Average 每次转换间隔 Delay_Ms(5) 达到同样效果；
+       这里改为「丢弃首次转换 + 20us 稳定 + 正式转换」，避免每路多等 5ms。*/
     ADC_RegularChannelConfig(ADC1, ch, 1, ADC_SampleTime_239Cycles5);
+    ADC_SoftwareStartConvCmd(ADC1, ENABLE);
+    while(!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC));
+    (void)ADC_GetConversionValue(ADC1);
+
+    Delay_Us(20);
     ADC_SoftwareStartConvCmd(ADC1, ENABLE);
     while(!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC));
     return (uint16_t)ADC_GetConversionValue(ADC1);
@@ -98,6 +107,11 @@ void adc_sampler_set_period(uint32_t ms)
 uint32_t adc_sampler_get_period(void)
 {
     return g_period_ms;
+}
+
+int16_t adc_sampler_get_cal(void)
+{
+    return g_cal_val;
 }
 
 int adc_sampler_poll(sample_t *out)

@@ -146,8 +146,8 @@ int main(void)
     /* 启动横幅仅用于确认串口连通；上位机按 0xAA55 帧头对齐会忽略普通文本 */
     printf("CH32V307 Monitor Terminal v%s  %s %s\r\n",
            FW_VERSION_STR, FW_BUILD_DATE, FW_BUILD_TIME);
-    printf("UART1 115200, ADC ch16/ch17, period=%ums\r\n",
-           (unsigned int)adc_sampler_get_period());
+    printf("UART1 115200, ADC ch16/ch17, period=%ums, cal=%d\r\n",
+           (unsigned int)adc_sampler_get_period(), (int)adc_sampler_get_cal());
 
     while(1)
     {
