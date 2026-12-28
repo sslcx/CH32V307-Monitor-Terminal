@@ -37,9 +37,9 @@ CRC16-CCITT 为按标准多项式自行实现的约 20 行代码。
 
 | 文件 | 行数 | 文件 | 行数 |
 | --- | --- | --- | --- |
-| `main.c` | 343 | `record_store.c` | 222 |
+| `main.c` | 369 | `record_store.c` | 222 |
 | `param_store.c` | 195 | `uart_io.c` | 163 |
-| `adc_sampler.c` | 161 | `pwm_out.c` | 123 |
+| `adc_sampler.c` | 200 | `pwm_out.c` | 123 |
 | `protocol.c` | 107 | `app_config.h` | 87 |
 | `alarm.c` | 73 | `timebase.c` | 54 |
 | `protocol.h` | 49 | `record_store.h` | 46 |
@@ -50,8 +50,8 @@ CRC16-CCITT 为按标准多项式自行实现的约 20 行代码。
 PC 端工具：`terminal_tool.py`（协议测试与指标采集）、`mrs_flash.py`（WCH-Link 私有通道烧录）、
 `reset_injection_test.py`（20 次复位注入）、共约 957 行。
 
-资源占用（NFR-5，见 `artifacts/size.txt`）：text 14448 B、data 160 B、bss 3036 B（含 2048 B 栈），
-ROM 11.0% / RAM 9.8%，均远低于 128 KB / 32 KB 上限。
+资源占用（NFR-5，见 `artifacts/size.txt`）：text 16020 B、data 160 B、bss 3036 B（含 2048 B 栈），
+ROM 12.2% / RAM 9.8%，均远低于 128 KB / 32 KB 上限。
 
 ## 三、版本管理记录
 
@@ -70,4 +70,5 @@ ROM 11.0% / RAM 9.8%，均远低于 128 KB / 32 KB 上限。
 | `0c0660e` | 12-28 17:31 | v0.2.0 全功能固件：PWM 软启动、Flash 记录、参数双备份、告警回差、LED 三态；补齐命令集与实测文档 |
 | `73ddbff` | 12-28 17:32 | 补充附录（第三方组件清单/代码量统计/版本记录）与编译产物归档 |
 | `4d3c1bc` | 12-28 17:53 | 按作业模板套版生成设计报告（docx + PDF，17 页） |
-| 最终提交（见 `git log`） | 12-28 19:38~20:08 | 修复冷启动 ADC 上电基准未稳定导致双通道满量程；补齐 NFR-3 30 分钟稳定性原始数据、封面分工与最终版设计报告 |
+| `2eb03e1` | 12-28 19:38~20:08 | 修复冷启动 ADC 上电基准未稳定导致双通道满量程；补齐 NFR-3 30 分钟稳定性原始数据、封面分工与最终版设计报告 |
+| 最终提交（见 `git log`） | 12-28 21:31~21:45 | 增加串口助手直读 ASCII 文本行、ADC 满量程拒绝与自恢复、温度范围钳位；修正上位机温度有符号解析；补案例 11 并重导设计报告 |

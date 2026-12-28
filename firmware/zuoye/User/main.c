@@ -117,6 +117,31 @@ static void send_report(const sample_t *s)
     uart_send(g_tx, n);
 }
 
+/*
+ * 串口助手直读文本行：与二进制上报帧同频输出，老师验收时打开串口助手
+ * 选 115200-8-N-1 文本模式即可直接看数，无需运行上位机脚本。
+ * 全 ASCII、无 0xAA55 帧头，上位机帧对齐状态机自动忽略，不影响二进制协议。
+ */
+static void send_text_line(const sample_t *s)
+{
+    char line[96];
+    int  tv = s->temp_0p1c;
+    int  ta = (tv < 0) ? -tv : tv;
+    char sign = (tv < 0) ? '-' : ' ';
+    int  n;
+
+    n = snprintf(line, sizeof(line),
+                 "T=%c%d.%dC Vref=%umV period=%ums seq=%u state=%u PWM=%u/%u\r\n",
+                 sign, ta / 10, ta % 10,
+                 (unsigned int)s->vref_mv,
+                 (unsigned int)s->period_ms,
+                 (unsigned int)s->seq,
+                 (unsigned int)s->sys_state,
+                 (unsigned int)pwm_out_get_target(),
+                 (unsigned int)pwm_out_get_output());
+    if(n > 0) uart_send((const uint8_t *)line, (uint16_t)n);
+}
+
 /*********************************************************************
  * @fn      send_hist_page
  * @brief   历史数据分页导出（CMD=0x21）
@@ -331,6 +356,7 @@ int main(void)
             s.sys_state = alarm_update(&s);
             (void)record_store_append(&s, pwm_out_get_target(), pwm_out_get_output());
             send_report(&s);
+            send_text_line(&s);
 
             /* 采样点刚过，距下个采样点约一个周期，此处做参数落盘不影响周期精度 */
             if(g_param_dirty)

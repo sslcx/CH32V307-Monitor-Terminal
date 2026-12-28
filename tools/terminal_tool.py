@@ -164,7 +164,7 @@ def read_frames(ser, parser, seconds: float, on_frame=None):
 def fmt_report(f):
     p = f["payload"]
     if f["cmd"] == CMD_REPORT and len(p) >= 21:
-        seq, ts, tr, vr, tc, vm, period = struct.unpack_from("<IIHHHhH", p, 0)
+        seq, ts, tr, vr, tc, vm, period = struct.unpack_from("<IIHHhHH", p, 0)
         state = p[18]
         extra = ""
         if len(p) >= 25:
@@ -362,7 +362,7 @@ def cmd_monitor(args):
             print("  " + fmt_report(f))
             return
         p = f["payload"]
-        seq, ts, tr, vr, tc, vm, period = struct.unpack_from("<IIHHHhH", p, 0)
+        seq, ts, tr, vr, tc, vm, period = struct.unpack_from("<IIHHhHH", p, 0)
         row = {"pc_time": f["pc_time"], "seq": seq, "dev_ts_ms": ts,
                "temp_raw": tr, "vref_raw": vr, "temp_0p1c": tc,
                "vref_mv": vm, "period_ms": period, "state": p[18]}

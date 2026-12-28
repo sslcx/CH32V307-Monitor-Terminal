@@ -36,8 +36,8 @@
 
 ## 已验证结论
 
-详见 `docs/verification.md`：NFR-1 应答平均 5.03 ms（最大 6.81 ms）、
+详见 `docs/verification.md`：NFR-1 应答平均 6.59 ms（最大 28.06 ms）、
 NFR-2 周期偏差 ≤0.98%、NFR-3 连续 30 分钟 1800 帧无断链且设备时间戳严格
 1000 ms 步进、NFR-4 20 次复位注入全通过且错误帧 0 误执行、
-NFR-5 ROM 11.0% / RAM 9.8%、NFR-6 回差与触发链路现场可复现；
+NFR-5 ROM 12.2% / RAM 9.8%、NFR-6 回差与触发链路现场可复现；
 原始数据见 `artifacts/`。

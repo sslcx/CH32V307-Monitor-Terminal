@@ -52,6 +52,18 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 
 > 固件 v0.2.0 已实现全部 7 项 FS；NFR-1~7 全部实测达标，NFR-3 连续 30 分钟 1800 帧无断链、设备时间戳严格 1000 ms 步进（原始数据 `artifacts/nfr3_stability.csv`）。
 
+### 不用上位机也能看：串口助手直读
+
+打开串口助手选 COM3、115200-8-N-1、文本模式（**先确认没被其他程序占用**），
+每秒会直接打印一行人话，例如：
+
+```
+T= 10.0C Vref=1239mV period=1000ms seq=1838 state=0 PWM=300/300
+```
+
+同时设备仍发出 0x02 二进制帧供 `tools/terminal_tool.py` 解析；纯文本不含 `0xAA55`，不会干扰协议对齐。
+
+
 ## 开发进度
 
 - [x] 明确硬件环境、烧录方式与引脚分配（LED1 已连 PA0）
@@ -67,6 +79,7 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 - [x] NFR-3 三十分钟稳定性监测（1800 帧无断链、设备时间戳严格 1000 ms，`artifacts/nfr3_stability.csv`）
 - [x] 设计报告 PDF 与源文件（`report/设计报告.pdf` / `report/设计报告.docx`，按作业模板套版）
 - [x] 附录（第三方组件清单/代码量统计/版本记录）与编译产物归档（`artifacts/terminal.hex`、`artifacts/size.txt`）
+- [x] 串口助手直读 ASCII 文本行 + ADC 满量程拒绝/自恢复 + 上位机温度符号位修正（案例 11）
 
 ## 设计报告
 
