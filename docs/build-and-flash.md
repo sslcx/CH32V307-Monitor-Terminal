@@ -62,7 +62,7 @@ FlashOperationExB -> 0 (成功)
 
 **备选：WCHISPTool 串口 ISP**
 
-- 串口管脚 PA9(TX) / PA10(RX)，正好与 USB-TTL 同一对接线
+- 串口管脚 PA9(TX) / PA10(RX)，正好与 WCH-LinkE 的 RX/TX 排针同一对接线
 - BOOT0 接 VCC、BOOT1 接地，串口或 USB 连 PC
 - 打开 WCHISPTool，选择下载方式、选择 `.hex` / `.bin`、勾选芯片配置后下载
 - BOOT0 接地，重新上电运行 APP

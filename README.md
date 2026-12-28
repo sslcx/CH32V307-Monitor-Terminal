@@ -11,7 +11,7 @@
 | 项 | 说明 |
 | --- | --- |
 | 主控 | CH32V307VCT6 核心板 |
-| 通信 | USB-TTL 串口转换器，接 USART1（PA9-TX / PA10-RX） |
+| 通信 | WCH-LinkE 自带 CDC 虚拟串口（COM3），其 RX/TX 排针接 USART1（PA9-TX / PA10-RX），115200 |
 | 烧录 | WCH-Link（调试接口），备选 WCHISPTool 串口 ISP |
 | IDE | MounRiver Studio（MRS），工程文件为 `.wvproj` / `.project` |
 | 官方资料 | 沁恒 CH32V307EVT 例程包，作为驱动层参考；来源清单见附录 |
@@ -32,7 +32,7 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 
 1. 安装 MounRiver Studio（其自带 RISC-V 工具链、make 与 OpenOCD），在 `firmware/zuoye/` 下执行 `make` 完成命令行构建；或按 `docs/build-and-flash.md` 导入 MRS 工程编译。
 2. WCH-Link 接调试接口，`make flash` 烧录（首次若提示读保护，先在 MRS 下载配置里点 Disable Read-Protect）。
-3. USB-TTL 接 PA9/PA10，PC 端执行 `python tools/terminal_tool.py version --port COM3`，收到版本应答即表示链路正常。
+3. WCH-LinkE 的 CDC 虚拟串口（设备管理器中为 `WCH-Link SERIAL (COM3)`）直接连 PC，执行 `python tools/terminal_tool.py version --port COM3`，收到版本应答即表示链路正常。WCH-LinkE 板上的 RX/TX 排针需接 PA9/PA10 并共地（《WCH-Link 使用说明》1.3 节）。
 4. 用 `tools/terminal_tool.py` 的 `set-period` / `monitor` / `inject-errors` 完成协议测试、周期与断链统计、错误帧拦截验证并导出 CSV。
 
 > 当前已完成第 1 步固件（ADC 双通道 + 1 ms 时基周期采样 + 协议帧收发）与 PC 端协议工具；PWM 软启动、Flash 记录、参数掉电保护、告警回差与 NFR 全量实测待后续步骤。

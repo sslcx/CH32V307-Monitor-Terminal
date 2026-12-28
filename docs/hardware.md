@@ -6,7 +6,7 @@
 
 | 引脚 | 用途 | 依据 |
 | --- | --- | --- |
-| PA9 / PA10 | USART1 TX / RX，接 USB-TTL，默认 115200 | `SRC/Debug/debug.c` 的 `USART_Printf_Init` 默认 `DEBUG_UART1`；评估板说明书中 WCHISPTool 串口下载管脚也是 PA9(TX)/PA10(RX) |
+| PA9 / PA10 | USART1 TX / RX，接 WCH-LinkE 的 RX/TX 排针，默认 115200 | `SRC/Debug/debug.c` 的 `USART_Printf_Init` 默认 `DEBUG_UART1`；评估板说明书中 WCHISPTool 串口下载管脚也是 PA9(TX)/PA10(RX)；《WCH-Link 使用说明》1.3 节明确 WCH-Link 自带一路串口，排针 RX/TX 为收发引脚 |
 | PA0 | 状态指示 LED + PWM 输出，复用 TIM2_CH1 / TIM5_CH1 | `EXAM/GPIO/GPIO_Toggle` 与 `EXAM/RT-Thread` 主闪灯例程都用 PA0；数据手册引脚复用表列出 PA0 默认复用 `TIM2_CH1`、`TIM5_CH1` |
 | PC3 | 第二颗状态指示 LED（暂不接） | `EXAM/RT-Thread/rt-thread/User/main.c` 中 `LED0_PIN 18 //PC3` |
 | PA13 / PA14 | SWDIO / SWCLK，WCH-Link 调试下载 | 数据手册引脚表 |
