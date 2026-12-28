@@ -57,18 +57,20 @@ static void adc_hw_init(void)
 
 static uint16_t adc_read_channel(uint8_t ch)
 {
-    /* 通道切换后采样电容需要重新充电，首次转换结果不可用。
-       官方 Get_ADC_Average 每次转换间隔 Delay_Ms(5) 达到同样效果；
-       这里改为「丢弃首次转换 + 20us 稳定 + 正式转换」，避免每路多等 5ms。*/
+    /* 与官方 Get_ADC_Average 一致：同一通道连续多次转换、每次间隔 Delay_Ms(5)，
+       丢弃通道切换后的前两次不稳定值，取最后一次；不手动写 STATR 清 EOC
+       （ADC_ClearFlag 会整寄存器写 ~EOC，误置其他状态位）。*/
+    uint16_t v = 0;
+    uint8_t  i;
     ADC_RegularChannelConfig(ADC1, ch, 1, ADC_SampleTime_239Cycles5);
-    ADC_SoftwareStartConvCmd(ADC1, ENABLE);
-    while(!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC));
-    (void)ADC_GetConversionValue(ADC1);
-
-    Delay_Us(20);
-    ADC_SoftwareStartConvCmd(ADC1, ENABLE);
-    while(!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC));
-    return (uint16_t)ADC_GetConversionValue(ADC1);
+    for(i = 0; i < 3; i++)
+    {
+        ADC_SoftwareStartConvCmd(ADC1, ENABLE);
+        while(!ADC_GetFlagStatus(ADC1, ADC_FLAG_EOC));
+        v = ADC_GetConversionValue(ADC1);
+        Delay_Ms(5);
+    }
+    return v;
 }
 
 /* 校准值补偿：芯片自校准值 + 用户可设的通道偏移，与官方 Get_ConversionVal 同逻辑 */
@@ -97,7 +99,15 @@ static uint16_t win_average(const uint16_t *w, uint8_t n)
 
 void adc_sampler_init(void)
 {
+    uint8_t i;
     adc_hw_init();
+    /* 上电后内部温度/Vrefint 基准需要稳定：先对两通道各预热 2 轮并丢弃，
+       否则首次采 ch17 易读满量程(4093)，污染 8 点滑动平均窗口并持续不复。*/
+    for(i = 0; i < 2; i++)
+    {
+        (void)adc_read_channel(ADC_Channel_TempSensor);
+        (void)adc_read_channel(ADC_Channel_Vrefint);
+    }
 }
 
 void adc_sampler_set_period(uint32_t ms)

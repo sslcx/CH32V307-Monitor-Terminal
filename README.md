@@ -50,7 +50,7 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 20 次复位注入用 `python tools/reset_injection_test.py --count 20 --csv artifacts/nfr4_reset.csv`。
 完整命令与帧格式见 [docs/protocol.md](docs/protocol.md)，逐条实测数据见 [docs/verification.md](docs/verification.md)。
 
-> 固件 v0.2.0 已实现全部 7 项 FS；NFR-1/2/4/5/6/7 已实测达标，NFR-3 三十分钟稳定性监测数据在 `artifacts/nfr3_stability.csv`。
+> 固件 v0.2.0 已实现全部 7 项 FS；NFR-1~7 全部实测达标，NFR-3 连续 30 分钟 1800 帧无断链、设备时间戳严格 1000 ms 步进（原始数据 `artifacts/nfr3_stability.csv`）。
 
 ## 开发进度
 
@@ -64,10 +64,10 @@ artifacts/   编译产物与 ROM/RAM 资源占用表
 - [x] v0.2.0 全功能固件：PWM 线性软启动、Flash 记录循环覆盖、参数双备份、告警回差、LED 三态
 - [x] 通信协议补齐 0x11~0x15 / 0x20 / 0x21 / 0x30 命令与历史分页导出
 - [x] NFR-1/2/4/5/6/7 逐条实测并归档原始数据（详见 `docs/verification.md`）
-- [ ] NFR-3 三十分钟稳定性监测（后台运行中，结果写入 `artifacts/nfr3_stability.csv`）
+- [x] NFR-3 三十分钟稳定性监测（1800 帧无断链、设备时间戳严格 1000 ms，`artifacts/nfr3_stability.csv`）
 - [x] 设计报告 PDF 与源文件（`report/设计报告.pdf` / `report/设计报告.docx`，按作业模板套版）
 - [x] 附录（第三方组件清单/代码量统计/版本记录）与编译产物归档（`artifacts/terminal.hex`、`artifacts/size.txt`）
 
 ## 设计报告
 
-按 `大作业模版.docx` 的版式与章节骨架套版生成，正文中文仿宋、西文 Times New Roman、小四、固定 24 磅行距，图表名五号（表名在表上、图名在图下）。源文件为 `report/设计报告.docx`，提交版为 `report/设计报告.pdf`。报告内容取自本目录 `docs/` 下设计文档、`docs/verification.md` 的逐条实测记录与 `artifacts/` 原始数据。封面组员表「负责的工作」两格需按实际分工填写。
+按 `大作业模版.docx` 的版式与章节骨架套版生成，正文中文仿宋、西文 Times New Roman、小四、固定 24 磅行距，图表名五号（表名在表上、图名在图下）。源文件为 `report/设计报告.docx`，提交版为 `report/设计报告.pdf`。报告内容取自本目录 `docs/` 下设计文档、`docs/verification.md` 的逐条实测记录与 `artifacts/` 原始数据；封面组员表「负责的工作」已按实际分工填写。
