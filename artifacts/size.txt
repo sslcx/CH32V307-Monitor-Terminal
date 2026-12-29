@@ -1,13 +1,13 @@
    text	   data	    bss	    dec	    hex	filename
-  16020	    160	   3036	  19216	   4b10	obj/terminal.elf
+  16032	    160	   3036	  19228	   4b1c	obj/terminal.elf
 obj/terminal.elf  :
 section         size        addr
 .init              4         0x0
 .vector          444         0x4
-.text          15572       0x1c0
-.fini              0      0x3e94
+.text          15584       0x1c0
+.fini              0      0x3ea0
 .dalign            0   0x20000000
-.dlalign           0      0x3e94
+.dlalign           0      0x3ea0
 .data            160   0x20000000
 .bss             988   0x200000a0
 .stack          2048   0x20007800
@@ -15,6 +15,6 @@ section         size        addr
 .debug_frame    2720         0x0
 .stab            132         0x0
 .stabstr         279         0x0
-Total          22398
+Total          22410
 
 

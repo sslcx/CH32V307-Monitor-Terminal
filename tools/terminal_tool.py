@@ -313,6 +313,7 @@ def cmd_inject_errors(args):
     """批量注入差错帧，检查设备是否全部拦截（回 NAK 且不改变采样周期）"""
     ser = open_serial(args.port, args.baud)
     parser = FrameParser()
+    warmup_link(ser, parser)   # 先以合法命令开启周期二进制上报，再注入差错帧
     base = build(CMD_SET_PERIOD, 0xC3, struct.pack("<I", 9999))
     cases = []
     # 三类差错帧循环注入：CRC 错 / 帧尾错 / 帧头错。
@@ -351,6 +352,8 @@ def cmd_inject_errors(args):
 def cmd_monitor(args):
     ser = open_serial(args.port, args.baud)
     parser = FrameParser()
+    # 发一版版本查询：既稳定 WCH-LinkE CDC 链路，也让固件自动开启周期二进制上报
+    warmup_link(ser, parser)
     rows = []
     seqs = []
     last_pc = None

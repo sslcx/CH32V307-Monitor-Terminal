@@ -67,6 +67,12 @@ FlashOperationExB -> 0 (成功)
 103/104（多出现在刚被调试器挂起或芯片正在跑含 Flash 操作的固件之后），
 属链路瞬态，重试一次即可恢复，避免 NFR-7 第三方复现时误判为构建失败。
 
+> **串口助手验收显示设置（调试案例 13）**：上电默认只发纯 ASCII 文本行，
+> 串口助手选 COM3、115200-8-N-1、**只勾 ASCII / 关闭 HEX**，即可看到干净的
+> `T= 12.0C Vref=1227mV period=1000ms seq=... state=0 PWM=300/300`。
+> 若同时勾了 HEX 与 ASCII，同一字节流会在两个视图里互相「变乱码」；
+> 跑过上位机后固件会保持二进制上报开启，复位或重新上电即可回到纯文本默认态。
+
 > **读保护这个坑（调试案例）**：芯片读保护开启时，OpenOCD 的 `program` / `flash write_image [erase|unlock]` / `flash write_bank` 一律报 `Read-Protect Status Currently Enabled`；在 MRS 下载配置窗口点 **Disable Read-Protect** 后，`flash protect_check 0` 显示 `Code Read-Protect status Disable`、`flash erase_sector` 也成功，但 OpenOCD 写路径仍被拒。原因是 WCH-LinkE 固件内部缓存了保护状态，OpenOCD 的 `flash protect ... off` 只改了芯片选项字节、刷新不了该缓存；而 MRS 的下载走 `McuCompilerDll.dll` 私有协议，能在同一次 FlashOperation 内带上「解除代码保护」标志。结论：命令行烧录必须走 DLL 通道，`make flash-ocd` 仅作备用。详见《WCH-Link 使用说明》4.1 节。
 
 **备选：WCHISPTool 串口 ISP**
@@ -93,6 +99,6 @@ FlashOperationExB -> 0 (成功)
 | 第 1 步（ADC 双通道 + 协议 + 时基） | 10484 B | 160 B | 2532 B | 2692 B | 8.0% / 8.2% |
 | 第 1 步修复后（ADC 首值丢弃 + 校准值打印） | 10604 B | 160 B | 2532 B | 2692 B | 8.1% / 8.2% |
 | **v0.2.0 全功能（采集/控制/存储/通信）** | **14448 B** | **160 B** | **3036 B** | **3196 B** | **11.0% / 9.8%** |
-| **最终版（+ 串口文本行 + ADC 满量程自恢复）** | **16020 B** | **160 B** | **3036 B** | **3196 B** | **12.2% / 9.8%** |
+| **最终版（+ 串口文本行 + ADC 满量程自恢复 + 按需二进制上报）** | **16032 B** | **160 B** | **3036 B** | **3196 B** | **12.2% / 9.8%** |
 
 bss 中含链接脚本预留的 2048 B 栈；RAM 合计按 data + bss 计。全功能版离上限仍有很大余量。

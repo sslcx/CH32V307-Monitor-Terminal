@@ -24,6 +24,8 @@
 static uint8_t g_tx[FRAME_MAX_LEN];
 static uint8_t g_param[PARAM_PAYLOAD_SIZE];
 static uint8_t g_param_dirty;   /* 参数已变更、待落盘 */
+static uint8_t g_binary_report; /* 周期二进制上报开关：0=仅文本行（默认，便于串口助手直读），
+                                   1=收到上位机合法命令后自动开启，与文本行并行 */
 
 static void put_u16(uint8_t *p, uint16_t v)
 {
@@ -118,9 +120,10 @@ static void send_report(const sample_t *s)
 }
 
 /*
- * 串口助手直读文本行：与二进制上报帧同频输出，老师验收时打开串口助手
- * 选 115200-8-N-1 文本模式即可直接看数，无需运行上位机脚本。
- * 全 ASCII、无 0xAA55 帧头，上位机帧对齐状态机自动忽略，不影响二进制协议。
+ * 串口助手直读文本行：上电默认只输出本行纯 ASCII 文本，老师验收时打开
+ * 串口助手选 115200-8-N-1 文本模式即可直接看数，零二进制乱码，无需跑上位机。
+ * 只有收到上位机合法命令帧后，才并行启用 send_report 的 0xAA55 二进制帧；
+ * 文本行不含 0xAA55 帧头，上位机帧对齐状态机自动忽略，不影响二进制协议。
  */
 static void send_text_line(const sample_t *s)
 {
@@ -171,6 +174,10 @@ static void handle_cmd(const proto_frame_t *f)
     uint32_t ms;
     uint16_t u1, u2;
     int16_t  i1, i2;
+
+    /* 收到上位机合法命令帧即开启周期二进制上报；串口助手只收文本时不发命令，
+       屏幕保持纯 ASCII 可读行，不含 0xAA55 二进制乱码。非法帧不会进到这里。 */
+    g_binary_report = 1;
 
     param_store_read(g_param);   /* 每次都从最新有效参数出发 */
 
@@ -355,8 +362,8 @@ int main(void)
         {
             s.sys_state = alarm_update(&s);
             (void)record_store_append(&s, pwm_out_get_target(), pwm_out_get_output());
-            send_report(&s);
             send_text_line(&s);
+            if(g_binary_report) send_report(&s);
 
             /* 采样点刚过，距下个采样点约一个周期，此处做参数落盘不影响周期精度 */
             if(g_param_dirty)
