@@ -19,7 +19,8 @@ typedef struct
     uint8_t  sys_state;     /* 系统状态：正常/告警/故障 */
 } sample_t;
 
-void     adc_sampler_init(void);
+/* ADC 初始化与校准（带状态位超时保护）：0=成功，-1=超时失败，由调用方按自恢复重试 */
+int      adc_sampler_init(void);
 
 /* 修改采样周期，立即生效（下一个采样点按新周期排程） */
 void     adc_sampler_set_period(uint32_t ms);
