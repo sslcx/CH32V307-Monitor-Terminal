@@ -80,6 +80,7 @@ T= 10.0C Vref=1239mV period=1000ms seq=1838 state=0 PWM=300/300
 - [x] 设计报告 PDF 与源文件（`report/设计报告.pdf` / `report/设计报告.docx`，按作业模板套版）
 - [x] 附录（第三方组件清单/代码量统计/版本记录）与编译产物归档（`artifacts/terminal.hex`、`artifacts/size.txt`）
 - [x] 串口助手直读 ASCII 文本行 + ADC 满量程拒绝/自恢复 + 上位机温度符号位修正（案例 11）
+- [x] 修复冷启动 USART1 TC 首字节死等；命令行构建前 `make clean` 避免与 MRS 混编（案例 12）
 
 ## 设计报告
 

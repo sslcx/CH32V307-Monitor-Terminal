@@ -94,10 +94,11 @@ void uart_send(const uint8_t *buf, uint16_t n)
 {
     uint16_t i;
 
+    /* 先写 DR 再等 TC：不依赖复位后 TC 标志的初始值，避免冷启动首字节死等 */
     for(i = 0; i < n; i++)
     {
-        while(USART_GetFlagStatus(USART1, USART_FLAG_TC) == RESET);
         USART_SendData(USART1, buf[i]);
+        while(USART_GetFlagStatus(USART1, USART_FLAG_TC) == RESET);
     }
 }
 

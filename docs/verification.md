@@ -11,7 +11,7 @@ PC 端工具：`tools/terminal_tool.py`（协议与指标）、`tools/reset_inje
 
 | 指标 | 要求 | 实测 | 结论 |
 | --- | --- | --- | --- |
-| NFR-1 命令应答 | ≤50 ms | 20 次，平均 6.59 ms，最大 28.06 ms，最小 4.06 ms（含串口文本行与 ADC 满量程自恢复的最终版复测）；此前测得平均 5.03 ms / 最大 6.81 ms、set-output 4.44 ms、set-period 3.40 ms、set-alarm 2.38~3.40 ms、trigger 2.18~3.29 ms、get-param 5.75 ms、status 4.45 ms | 达标 |
+| NFR-1 命令应答 | ≤50 ms | 20 次，平均 4.57 ms，最大 5.12 ms，最小 4.10 ms（修复 USART1 TC 首字节等待后的最终版复测）；此前测得平均 6.59 ms / 最大 28.06 ms、5.03 ms / 6.81 ms、set-output 4.44 ms、set-period 3.40 ms、set-alarm 2.38~3.40 ms、trigger 2.18~3.29 ms、get-param 5.75 ms、status 4.45 ms | 达标 |
 | NFR-1 软启动过渡时间 | 与设定一致 | 800→100 设 5000 ms，实际上报占空比 521→380→240→101→100，每秒递减约 140（=(800−100)/5），5 s 到位 | 达标 |
 | NFR-2 1 s 周期偏差 | ≤±5% | 6 s 监测平均 1000.0 ms，最大偏差 0.9 ms (0.09%)；多轮复测 0.07% / 0.09% / 0.25%；最终固件（含 ADC 预热）复测 0.09% / 0.28% / 0.68% / 0.98% | 达标 |
 | NFR-3 连续 30 分钟 | 无死机、无意外复位、记录无断链 | `monitor --duration 1800` 连续 1799.0 s 收到 1800 帧，序号 11~1810 连续无断链；设备时间戳 `dev_ts_ms` 每帧严格 +1000 ms；state 恒为 0（无告警/故障/复位），周期恒 1000 ms；ADC 全程稳定（ch16 1827~1832、ch17 1539~1541、8.0~9.0°C、1239~1241 mV）。PC 采集侧受 Windows 调度影响出现 46 次读缓冲积压（最大一次 20.8 s，积压帧随后批量读出），属上位机侧抖动，设备端无异常 | 达标 |
@@ -199,3 +199,22 @@ PC 端工具：`tools/terminal_tool.py`（协议与指标）、`tools/reset_inje
 - **验证**：复位后 10 s / 5 s 监测稳定在 `T_raw=1819~1821 / Vref_raw=1538~1539`
   （10.0°C / 1239 mV），周期偏差 0.05%~0.09%、序号无断链；
   selftest 全过，NFR-1 最大 28.06 ms、NFR-4 20/20、30 条差错帧全拦截。
+
+### 案例 12：冷启动 USART1 TC 首字节死等 + MRS/命令行共用 obj 混编
+
+- **现象**：重新烧录后串口助手完全无输出（0 字节），但烧官方 `USART_Printf` 例程立刻打印三行横幅，
+  OpenOCD 回读 Flash 也确认片内是 `CH32V307 Monitor Terminal` 最新固件；曾有 MRS 编译下载后出现
+  `T=125.0°C Vref=0mV` 的异常读数。
+- **定位**：① `Debug/debug.c` 的 `_write` 与 `User/uart_io.c` 的 `uart_send` 均按官方写法
+  "先 `while(TC == RESET);` 再 `USART_SendData()`"。在某些冷启动/复位状态下 USART1 的 `STATR.TC`
+  初值为 0 且此前未发送过任何字节，TC 永不置位，于是第一条启动横幅就永久卡死，主循环根本没开始；
+  临时在进入 `main()` 时先执行一次官方 `USART_Printf_Init(115200)` 并发送打点后，固件立即全功能运行，
+  证实并非硬件或烧录问题。② 工作区 `firmware/zuoye/obj/` 同时被 MRS 与命令行 Makefile 使用，
+  MRS 会写入自己的 `.compile_c_flags` / `.sources_list` / `makefile`，与命令行增量编译混用会产出不一致的目标文件。
+- **修复**：
+  1. `_write` 与 `uart_send` 改为**先写 DR、再等 TC**，不依赖复位后 TC 初值，冷启动首字节不再死等；
+  2. 命令行构建前执行 `make clean` 全量重编译（39 个源文件），再 `make flash`；
+     避免与 MRS 混用同一 `obj/` 目录，若已在 MRS 中编译过，须先清理再走命令行。
+- **验证**：全量重编译烧录后连续复位稳定打印 `CH32V307 Monitor Terminal v0.2.0` 与
+  `T= 11.0C Vref=1227~1229mV`，序号连续、state=0；NFR-1 平均 4.57 ms / 最大 5.12 ms
+  （较修复前 6.59 / 28.06 ms 明显改善），selftest 全过、30 条差错帧全拦截、NFR-4 20/20 通过。

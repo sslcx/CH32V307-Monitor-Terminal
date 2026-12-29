@@ -58,6 +58,11 @@ FlashOperationExB -> 0 (成功)
 
 烧录后可用 OpenOCD `verify_image obj/terminal.elf` 回读校验，实测 `VERIFY_OK`。
 
+> **不要混用 MRS 与命令行共用 `obj/`（调试案例 12）**：MRS 会在 `obj/` 写入自己的
+> `.compile_c_flags`、`.sources_list`、`makefile`，与命令行增量编译混用会产生不一致的目标文件。
+> 若在 MRS 中编译/下载过，走命令行前先 `make clean && make flash` 全量重编译；
+> 反之亦然，避免串口无输出或 ADC 读数异常。
+
 `mrs_flash.py` 内置最多 5 次重试（间隔 300 ms）：WCH-LinkE 私有通道偶发返回
 103/104（多出现在刚被调试器挂起或芯片正在跑含 Flash 操作的固件之后），
 属链路瞬态，重试一次即可恢复，避免 NFR-7 第三方复现时误判为构建失败。

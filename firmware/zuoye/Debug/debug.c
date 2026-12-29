@@ -227,8 +227,8 @@ __attribute__((used)) int _write(int fd, char *buf, int size)
     for(i = 0; i < size; i++)
     {
 #if(DEBUG == DEBUG_UART1)
-        while(USART_GetFlagStatus(USART1, USART_FLAG_TC) == RESET);
         USART_SendData(USART1, *buf++);
+        while(USART_GetFlagStatus(USART1, USART_FLAG_TC) == RESET);
 #elif(DEBUG == DEBUG_UART2)
         while(USART_GetFlagStatus(USART2, USART_FLAG_TC) == RESET);
         USART_SendData(USART2, *buf++);
