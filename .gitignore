@@ -9,10 +9,8 @@ obj/
 *.bak
 *.tmp
 
-# 本地工具产生的日志与导出数据（实测数据整理后另提交）
+# 本地日志
 *.log
-tools/__pycache__/
-tools/*.pyc
 
 # 操作系统与编辑器
 Thumbs.db
@@ -20,4 +18,12 @@ Thumbs.db
 .idea/
 .vscode/
 
-# 说明：artifacts/ 下的编译产物与资源占用表是作业要求的提交物，不忽略。
+# 本仓库为纯代码仓：设计报告、文档、实测数据、上位机工具单独提交，
+# 仅从版本库移除，本地文件保留
+/report/
+/docs/
+/artifacts/
+/tools/
+/tests/
+/firmware/inc/
+/firmware/src/
